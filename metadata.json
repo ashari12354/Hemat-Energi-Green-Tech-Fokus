@@ -1,0 +1,6 @@
+{
+  "name": "SuryaNusa — Kampanye Hemat Energi & Green Tech",
+  "description": "Platform edukasi penghematan listrik rumah tangga, manfaat energi terbarukan panel surya dan angin, serta kurasi produk lampu LED dan smart home hemat energi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
