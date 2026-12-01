@@ -136,22 +136,30 @@ export async function POST(request: Request): Promise<Response> {
     const rawText = await upstreamResponse.text();
 
     if (!upstreamResponse.ok) {
-      let detail = `Webhook n8n merespons dengan status ${upstreamResponse.status}.`;
-      if (upstreamResponse.status === 404 && mode === 'test') {
+      let upstreamMsg = '';
+      let upstreamHint = '';
+      if (rawText) {
+        try {
+          const errJson = JSON.parse(rawText) as { message?: string; hint?: string };
+          if (typeof errJson.message === 'string') upstreamMsg = errJson.message.trim();
+          if (typeof errJson.hint === 'string') upstreamHint = errJson.hint.trim();
+        } catch {
+          upstreamMsg = rawText.trim().slice(0, 240);
+        }
+      }
+
+      let detail = `Webhook n8n merespons status ${upstreamResponse.status}.`;
+      if (upstreamMsg.toLowerCase().includes('not registered for post requests')) {
         detail =
-          'Webhook mode Test belum aktif mendengarkan. Klik "Test workflow" / "Listen for test event" di n8n, atau alihkan ke mode Production.';
+          'Node Webhook di n8n masih memakai metode GET, bukan POST. Buka node Webhook di n8n, ubah HTTP Method menjadi POST, lalu simpan & aktifkan ulang workflow.';
+      } else if (upstreamResponse.status === 404 && mode === 'test') {
+        detail =
+          'Webhook mode Test belum aktif mendengarkan. Klik "Execute workflow" / "Listen for test event" di n8n, lalu kirim ulang pesan.';
       } else if (upstreamResponse.status === 404 && mode === 'production') {
         detail =
-          'Webhook mode Production belum aktif. Pastikan workflow n8n sudah diaktifkan (Active) atau uji terlebih dahulu lewat mode Test.';
-      } else if (rawText) {
-        try {
-          const errJson = JSON.parse(rawText) as { message?: string };
-          if (typeof errJson.message === 'string' && errJson.message.trim()) {
-            detail = errJson.message.trim();
-          }
-        } catch {
-          // Keep default concise Indonesian message
-        }
+          'Webhook mode Production belum aktif di n8n. Pastikan workflow sudah berstatus Active dan metode node Webhook adalah POST.';
+      } else if (upstreamMsg) {
+        detail = upstreamHint ? `${upstreamMsg} (${upstreamHint})` : upstreamMsg;
       }
 
       const status =
@@ -159,7 +167,12 @@ export async function POST(request: Request): Promise<Response> {
           ? upstreamResponse.status
           : 502;
       return Response.json(
-        { ok: false, error: detail, statusCode: upstreamResponse.status },
+        {
+          ok: false,
+          error: detail,
+          upstreamMessage: upstreamMsg || undefined,
+          statusCode: upstreamResponse.status,
+        },
         { status }
       );
     }
